@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUISTER — Hear the Atmosphere</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── ROOT TOKENS ── */
+  :root {
+    --cream: #f5f0e8;
+    --ivory: #faf7f2;
+    --gold: #c9a96e;
+    --gold-light: #e8d5b0;
+    --gold-dim: rgba(201,169,110,0.18);
+    --gold-glow: rgba(201,169,110,0.35);
+    --warm-white: rgba(255,252,245,0.92);
+    --glass-bg: rgba(250,247,242,0.08);
+    --glass-border: rgba(201,169,110,0.15);
+    --text-primary: rgba(30,24,16,0.88);
+    --text-secondary: rgba(30,24,16,0.48);
+    --text-muted: rgba(30,24,16,0.30);
+    --shadow-warm: rgba(180,140,80,0.12);
+    --orb1: #d4a96a;
+    --orb2: #e8c98a;
+    --orb3: #b8956a;
+    --font-body: 'Inter', sans-serif;
+    --font-display: 'Space Grotesk', sans-serif;
+  }
+
+  /* ── RESET & BASE ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--font-body);
+    color: var(--text-primary);
+    background: #1a1508;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* ── CUSTOM CURSOR ── */
+  #cursor {
+    position: fixed; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--gold); pointer-events: none; z-index: 9999;
+    transform: translate(-50%,-50%); transition: transform .15s ease, opacity .3s;
+    mix-blend-mode: normal;
+  }
+  #cursor-ring {
+    position: fixed; width: 36px; height: 36px; border-radius: 50%;
+    border: 1px solid rgba(201,169,110,0.5); pointer-events: none; z-index: 9998;
+    transform: translate(-50%,-50%); transition: transform .4s cubic-bezier(.23,1,.32,1), width .3s, height .3s, border-color .3s;
+  }
+  body:has(a:hover) #cursor-ring,
+  body:has(button:hover) #cursor-ring { width: 56px; height: 56px; border-color: var(--gold); }
+
+  /* ── CUSTOM SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(201,169,110,0.3); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  /* ── LOADING SCREEN ── */
+  #loader {
+    position: fixed; inset: 0; z-index: 10000;
+    background: #120f05;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transition: opacity 1.2s ease, visibility 1.2s ease;
+  }
+  #loader.hidden { opacity: 0; visibility: hidden; }
+  .loader-logo {
+    font-family: var(--font-display); font-size: 3rem; font-weight: 300;
+    letter-spacing: .55em; color: var(--gold); margin-bottom: 3rem;
+    animation: logoBreath 2s ease-in-out infinite;
+  }
+  .loader-bar-wrap { width: 160px; height: 1px; background: rgba(201,169,110,0.15); position: relative; overflow: hidden; }
+  .loader-bar { height: 100%; background: var(--gold); width: 0; animation: loadFill 2.4s cubic-bezier(.4,0,.2,1) forwards; }
+  @keyframes logoBreath { 0%,100%{opacity:.6} 50%{opacity:1} }
+  @keyframes loadFill { 0%{width:0} 100%{width:100%} }
+
+  /* ── AMBIENT CANVAS BACKGROUND ── */
+  #bg-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+  /* ── NOISE OVERLAY ── */
+  #noise {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .028;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  /* ── NAVBAR ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4rem; height: 72px;
+    background: rgba(20,15,6,0.5);
+    backdrop-filter: blur(24px) saturate(1.4);
+    border-bottom: 1px solid var(--glass-border);
+    transition: background .4s ease;
+  }
+  nav.scrolled { background: rgba(20,15,6,0.75); }
+  .nav-logo {
+    font-family: var(--font-display); font-size: 1.15rem; font-weight: 400;
+    letter-spacing: .45em; color: var(--gold); text-decoration: none;
+    cursor: none;
+  }
+  .nav-links { display: flex; gap: 3rem; list-style: none; }
+  .nav-links a {
+    font-size: .78rem; font-weight: 400; letter-spacing: .12em;
+    color: var(--text-secondary); text-decoration: none; text-transform: uppercase;
+    transition: color .3s; cursor: none;
+  }
+  .nav-links a:hover { color: var(--gold); }
+  .nav-cta {
+    font-size: .75rem; font-weight: 400; letter-spacing: .12em;
+    padding: .55rem 1.6rem; border: 1px solid var(--glass-border);
+    background: var(--gold-dim); color: var(--gold); text-decoration: none;
+    border-radius: 2px; transition: all .3s; cursor: none; text-transform: uppercase;
+  }
+  .nav-cta:hover { background: rgba(201,169,110,0.28); border-color: rgba(201,169,110,0.4); }
+  .hamburger { display: none; flex-direction: column; gap: 5px; cursor: none; }
+  .hamburger span { display: block; width: 22px; height: 1px; background: var(--gold); transition: all .3s; }
+  .mobile-menu {
+    display: none; position: fixed; inset: 0; z-index: 99;
+    background: rgba(12,9,3,0.97); backdrop-filter: blur(20px);
+    flex-direction: column; align-items: center; justify-content: center; gap: 2.5rem;
+  }
+  .mobile-menu.open { display: flex; }
+  .mobile-menu a {
+    font-family: var(--font-display); font-size: 2rem; font-weight: 300;
+    letter-spacing: .2em; color: rgba(255,252,245,0.8); text-decoration: none;
+    text-transform: uppercase; cursor: none;
+  }
+
+  /* ── WRAPPER ── */
+  .site { position: relative; z-index: 2; }
+
+  /* ── HERO ── */
+  .hero {
+    height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 0 2rem; position: relative; overflow: hidden;
+  }
+  .hero-eyebrow {
+    font-size: .72rem; letter-spacing: .35em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 2.5rem; opacity: 0;
+    animation: fadeUp .9s .6s ease forwards;
+  }
+  .hero-title {
+    font-family: var(--font-display); font-size: clamp(4rem, 12vw, 10rem);
+    font-weight: 300; line-height: .95; letter-spacing: -.01em;
+    color: var(--cream); margin-bottom: 2.5rem; opacity: 0;
+    animation: fadeUp 1s .8s ease forwards;
+  }
+  .hero-title em { font-style: normal; color: var(--gold); }
+  .hero-sub {
+    font-size: clamp(.9rem, 1.5vw, 1.1rem); font-weight: 300;
+    color: var(--text-secondary); max-width: 500px; line-height: 1.75;
+    margin-bottom: 3.5rem; opacity: 0; animation: fadeUp .9s 1s ease forwards;
+  }
+  .hero-actions { display: flex; gap: 1.25rem; opacity: 0; animation: fadeUp .9s 1.15s ease forwards; }
+  .btn-primary {
+    font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 400;
+    padding: .9rem 2.8rem; background: var(--gold); color: #120f05;
+    border: none; border-radius: 2px; cursor: none; transition: all .3s;
+  }
+  .btn-primary:hover { background: var(--gold-light); transform: translateY(-1px); box-shadow: 0 8px 32px rgba(201,169,110,0.3); }
+  .btn-ghost {
+    font-size: .8rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 400;
+    padding: .9rem 2.8rem; background: transparent; color: rgba(255,252,245,0.7);
+    border: 1px solid var(--glass-border); border-radius: 2px; cursor: none; transition: all .3s;
+  }
+  .btn-ghost:hover { border-color: rgba(201,169,110,0.4); color: var(--cream); }
+  .hero-scroll {
+    position: absolute; bottom: 2.5rem; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: .75rem;
+    opacity: 0; animation: fadeUp .9s 1.5s ease forwards;
+  }
+  .hero-scroll span { font-size: .68rem; letter-spacing: .25em; text-transform: uppercase; color: var(--text-muted); }
+  .scroll-line { width: 1px; height: 48px; background: linear-gradient(to bottom, var(--gold), transparent); animation: scrollPulse 2s ease-in-out infinite; }
+  @keyframes scrollPulse { 0%,100%{opacity:.3; transform:scaleY(1)} 50%{opacity:1; transform:scaleY(1.15)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ── SECTION COMMON ── */
+  section { padding: 120px 4rem; }
+  .section-label {
+    font-size: .7rem; letter-spacing: .35em; text-transform: uppercase;
+    color: var(--gold); margin-bottom: 1rem; display: block;
+  }
+  .section-title {
+    font-family: var(--font-display); font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 300; line-height: 1.1; color: var(--cream); margin-bottom: 1.5rem;
+  }
+  .section-sub { font-size: 1rem; font-weight: 300; color: var(--text-secondary); line-height: 1.75; max-width: 440px; }
+  .fade-in-section { opacity: 0; transform: translateY(40px); transition: opacity .9s ease, transform .9s ease; }
+  .fade-in-section.visible { opacity: 1; transform: translateY(0); }
+
+  /* ── PLAYER SECTION ── */
+  .player-section { padding: 100px 4rem; display: flex; flex-direction: column; align-items: center; }
+  .player-wrap {
+    width: 100%; max-width: 760px;
+    background: rgba(250,247,242,0.045);
+    backdrop-filter: blur(40px) saturate(1.2);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.35), 0 0 0 1px rgba(201,169,110,0.06), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .player-artwork {
+    width: 100%; height: 280px; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #2a1f0a 0%, #1a1508 40%, #0e0b04 100%);
+  }
+  .artwork-visual {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 40%, rgba(201,169,110,0.25) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 70%, rgba(180,140,70,0.15) 0%, transparent 50%);
+  }
+  .artwork-rings {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .ring {
+    position: absolute; border-radius: 50%; border: 1px solid rgba(201,169,110,0.12);
+    animation: ringPulse 4s ease-in-out infinite;
+  }
+  .ring:nth-child(1) { width: 100px; height: 100px; animation-delay: 0s; }
+  .ring:nth-child(2) { width: 160px; height: 160px; animation-delay: .5s; }
+  .ring:nth-child(3) { width: 220px; height: 220px; animation-delay: 1s; }
+  .ring:nth-child(4) { width: 290px; height: 290px; animation-delay: 1.5s; border-color: rgba(201,169,110,0.06); }
+  @keyframes ringPulse { 0%,100%{transform:scale(1);opacity:.4} 50%{transform:scale(1.04);opacity:.9} }
+  .artwork-dot {
+    position: absolute; width: 52px; height: 52px; border-radius: 50%;
+    background: radial-gradient(circle, var(--gold) 0%, rgba(201,169,110,0.4) 60%, transparent 100%);
+    box-shadow: 0 0 40px rgba(201,169,110,0.6);
+    animation: dotBreath 3s ease-in-out infinite;
+  }
+  @keyframes dotBreath { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+  .artwork-meta {
+    position: absolute; bottom: 1.75rem; left: 2rem; right: 2rem;
+    display: flex; align-items: flex-end; justify-content: space-between;
+  }
+  .artwork-track-info h3 {
+    font-family: var(--font-display); font-size: 1.35rem; font-weight: 400;
+    color: var(--cream); margin-bottom: .3rem;
+  }
+  .artwork-track-info p { font-size: .8rem; color: rgba(255,252,245,0.5); letter-spacing: .06em; }
+  .artwork-like { width: 36px; height: 36px; border-radius: 50%; background: var(--gold-dim); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center; cursor: none; transition: all .3s; }
+  .artwork-like:hover { background: rgba(201,169,110,0.25); }
+  .artwork-like svg { width: 15px; height: 15px; stroke: var(--gold); fill: none; }
+  .artwork-like.liked svg { fill: var(--gold); }
+
+  .player-controls { padding: 1.75rem 2rem; }
+  .progress-wrap { margin-bottom: 1.5rem; cursor: none; }
+  .progress-times { display: flex; justify-content: space-between; margin-bottom: .6rem; }
+  .progress-times span { font-size: .72rem; color: var(--text-muted); letter-spacing: .04em; }
+  .progress-bar {
+    width: 100%; height: 2px; background: rgba(201,169,110,0.1);
+    border-radius: 2px; position: relative; cursor: none;
+    transition: height .2s;
+  }
+  .progress-bar:hover { height: 4px; }
+  .progress-fill {
+    height: 100%; width: 35%; background: linear-gradient(to right, var(--gold), var(--gold-light));
+    border-radius: 2px; position: relative; transition: width .1s linear;
+  }
+  .progress-thumb {
+    position: absolute; right: -5px; top: 50%; transform: translateY(-50%);
+    width: 10px; height: 10px; border-radius: 50%; background: var(--cream);
+    box-shadow: 0 0 8px rgba(201,169,110,0.5); opacity: 0; transition: opacity .2s;
+  }
+  .progress-bar:hover .progress-thumb { opacity: 1; }
+
+  .controls-row { display: flex; align-items: center; justify-content: space-between; }
+  .ctrl-side { display: flex; align-items: center; gap: 1rem; }
+  .ctrl-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: transparent; display: flex; align-items: center; justify-content: center;
+    cursor: none; transition: all .25s; color: var(--text-secondary);
+  }
+  .ctrl-btn:hover { color: var(--gold); background: var(--gold-dim); }
+  .ctrl-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+  .play-btn {
+    width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(201,169,110,0.35);
+    background: rgba(201,169,110,0.12); display: flex; align-items: center; justify-content: center;
+    cursor: none; transition: all .3s; position: relative;
+  }
+  .play-btn::before {
+    content: ''; position: absolute; inset: -4px; border-radius: 50%;
+    border: 1px solid rgba(201,169,110,0.1); animation: playRing 3s linear infinite;
+  }
+  @keyframes playRing { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  .play-btn:hover { background: rgba(201,169,110,0.22); border-color: rgba(201,169,110,0.6); box-shadow: 0 0 24px rgba(201,169,110,0.25); }
+  .play-btn svg { width: 20px; height: 20px; fill: var(--gold); stroke: none; }
+  .pause-icon { display: none; }
+  .play-btn.playing .play-icon { display: none; }
+  .play-btn.playing .pause-icon { display: block; }
+
+  .volume-wrap { display: flex; align-items: center; gap: .75rem; }
+  .volume-slider {
+    width: 72px; height: 2px; background: rgba(201,169,110,0.12);
+    border-radius: 2px; position: relative; cursor: none;
+  }
+  .volume-fill { height: 100%; width: 70%; background: var(--gold); border-radius: 2px; }
+
+  /* ── VIBE SELECTOR ── */
+  .vibe-section { padding: 80px 4rem; }
+  .vibe-grid { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2.5rem; }
+  .vibe-btn {
+    font-family: var(--font-body); font-size: .78rem; font-weight: 400;
+    letter-spacing: .14em; text-transform: uppercase; padding: .75rem 2rem;
+    background: rgba(250,247,242,0.04); border: 1px solid var(--glass-border);
+    color: var(--text-secondary); border-radius: 2px; cursor: none; transition: all .3s;
+  }
+  .vibe-btn:hover, .vibe-btn.active {
+    background: rgba(201,169,110,0.12); border-color: rgba(201,169,110,0.35);
+    color: var(--gold);
+  }
+  .vibe-desc {
+    margin-top: 1.75rem; font-size: .9rem; font-weight: 300; color: var(--text-secondary);
+    line-height: 1.75; min-height: 3rem; transition: opacity .4s;
+  }
+
+  /* ── TRACKS ── */
+  .tracks-section { padding: 100px 4rem; }
+  .tracks-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 3rem; }
+  .tracks-header a { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); text-decoration: none; cursor: none; }
+  .track-list { display: flex; flex-direction: column; gap: .5rem; }
+  .track-item {
+    display: grid; grid-template-columns: 32px 56px 1fr auto auto;
+    align-items: center; gap: 1.25rem; padding: 1rem 1.25rem;
+    background: rgba(250,247,242,0.03); border: 1px solid transparent;
+    border-radius: 8px; cursor: none; transition: all .3s;
+    position: relative; overflow: hidden;
+  }
+  .track-item::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, rgba(201,169,110,0.05) 0%, transparent 100%);
+    opacity: 0; transition: opacity .3s;
+  }
+  .track-item:hover { border-color: var(--glass-border); background: rgba(250,247,242,0.05); }
+  .track-item:hover::before { opacity: 1; }
+  .track-num { font-size: .78rem; color: var(--text-muted); font-weight: 300; text-align: center; }
+  .track-item:hover .track-num { display: none; }
+  .track-play-inline { display: none; }
+  .track-item:hover .track-play-inline { display: flex; align-items: center; justify-content: center; }
+  .track-play-inline svg { width: 14px; height: 14px; fill: var(--gold); }
+  .track-art {
+    width: 44px; height: 44px; border-radius: 6px; overflow: hidden;
+    background: linear-gradient(135deg, #2a1f0a, #0e0b04);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .track-art .mini-wave { display: flex; gap: 2px; align-items: flex-end; height: 18px; }
+  .mini-wave span {
+    display: block; width: 2px; background: var(--gold); border-radius: 1px; opacity: .7;
+  }
+  .track-info h4 { font-size: .9rem; font-weight: 400; color: var(--cream); margin-bottom: .2rem; }
+  .track-info p { font-size: .75rem; color: var(--text-muted); }
+  .track-genre {
+    font-size: .68rem; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-muted); padding: .3rem .75rem; border: 1px solid rgba(201,169,110,0.1);
+    border-radius: 2px;
+  }
+  .track-dur { font-size: .78rem; color: var(--text-muted); font-weight: 300; min-width: 36px; text-align: right; }
+
+  /* ── ALBUMS ── */
+  .albums-section { padding: 100px 4rem; }
+  .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; margin-top: 3rem; }
+  .album-card {
+    background: rgba(250,247,242,0.04); border: 1px solid var(--glass-border);
+    border-radius: 12px; overflow: hidden; cursor: none; transition: all .4s;
+    position: relative; group: true;
+  }
+  .album-card:hover { transform: translateY(-6px); border-color: rgba(201,169,110,0.3); box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 30px rgba(201,169,110,0.08); }
+  .album-art {
+    width: 100%; aspect-ratio: 1; position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #2a1f0a 0%, #1a1508 50%, #0e0b04 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .album-art-inner { position: relative; width: 100%; height: 100%; }
+  .album-orb {
+    position: absolute; border-radius: 50%;
+    background: radial-gradient(circle, var(--col1) 0%, transparent 70%); opacity: .5;
+  }
+  .album-art .play-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(12,9,3,0.5); opacity: 0; transition: opacity .3s;
+  }
+  .album-card:hover .play-overlay { opacity: 1; }
+  .play-overlay-btn {
+    width: 48px; height: 48px; border-radius: 50%; background: var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 24px rgba(201,169,110,0.4);
+  }
+  .play-overlay-btn svg { width: 18px; height: 18px; fill: #120f05; margin-left: 2px; }
+  .album-meta { padding: 1rem; }
+  .album-meta h4 { font-size: .88rem; font-weight: 400; color: var(--cream); margin-bottom: .3rem; }
+  .album-meta p { font-size: .75rem; color: var(--text-muted); }
+  .album-meta span { font-size: .7rem; color: rgba(201,169,110,0.6); margin-top: .5rem; display: block; }
+
+  /* ── ARTISTS ── */
+  .artists-section { padding: 100px 4rem; overflow: hidden; }
+  .artist-scroll { display: flex; gap: 1.5rem; margin-top: 3rem; overflow-x: auto; padding-bottom: 1rem; scrollbar-width: none; }
+  .artist-scroll::-webkit-scrollbar { display: none; }
+  .artist-card {
+    flex-shrink: 0; width: 180px; text-align: center; cursor: none;
+    transition: transform .4s ease;
+  }
+  .artist-card:hover { transform: translateY(-4px); }
+  .artist-avatar {
+    width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 1.25rem;
+    background: linear-gradient(135deg, #2a1f0a, #1a1508);
+    border: 1px solid var(--glass-border); position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .artist-card:hover .artist-avatar { border-color: rgba(201,169,110,0.35); box-shadow: 0 0 30px rgba(201,169,110,0.15); }
+  .avatar-initial {
+    font-family: var(--font-display); font-size: 2rem; font-weight: 300; color: var(--gold); opacity: .7;
+  }
+  .artist-name { font-size: .88rem; font-weight: 400; color: var(--cream); margin-bottom: .25rem; }
+  .artist-genre { font-size: .72rem; color: var(--text-muted); letter-spacing: .06em; }
+  .artist-followers { font-size: .68rem; color: rgba(201,169,110,0.6); margin-top: .4rem; }
+
+  /* ── QUOTE SECTION ── */
+  .quote-section {
+    padding: 140px 4rem; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .quote-line {
+    width: 1px; height: 60px; background: linear-gradient(to bottom, transparent, var(--gold), transparent);
+    margin: 0 auto 2.5rem;
+  }
+  blockquote {
+    font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 3rem);
+    font-weight: 300; line-height: 1.35; color: var(--cream);
+    max-width: 700px; margin: 0 auto 2rem; letter-spacing: -.01em;
+  }
+  blockquote em { font-style: normal; color: var(--gold); }
+  cite { font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); }
+
+  /* ── PLAYLISTS ── */
+  .playlist-section { padding: 100px 4rem; }
+  .playlist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.25rem; margin-top: 3rem; }
+  .playlist-card {
+    background: rgba(250,247,242,0.04); border: 1px solid var(--glass-border);
+    border-radius: 12px; padding: 1.5rem; cursor: none; transition: all .35s;
+    display: flex; align-items: center; gap: 1.25rem;
+  }
+  .playlist-card:hover { background: rgba(250,247,242,0.07); border-color: rgba(201,169,110,0.25); transform: translateX(4px); }
+  .playlist-icon {
+    width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0;
+    background: rgba(201,169,110,0.08); border: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .playlist-icon svg { width: 22px; height: 22px; stroke: var(--gold); fill: none; stroke-width: 1.5; }
+  .playlist-info h4 { font-size: .9rem; font-weight: 400; color: var(--cream); margin-bottom: .3rem; }
+  .playlist-info p { font-size: .75rem; color: var(--text-muted); }
+  .playlist-info span { font-size: .68rem; color: rgba(201,169,110,0.6); margin-top: .4rem; display: block; }
+
+  /* ── FOOTER ── */
+  footer {
+    padding: 80px 4rem 48px; border-top: 1px solid var(--glass-border);
+    background: rgba(12,9,3,0.6); backdrop-filter: blur(20px);
+  }
+  .footer-top { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 3rem; margin-bottom: 4rem; }
+  .footer-brand .logo { font-family: var(--font-display); font-size: 1.2rem; font-weight: 400; letter-spacing: .4em; color: var(--gold); display: block; margin-bottom: 1rem; }
+  .footer-brand p { font-size: .85rem; font-weight: 300; color: var(--text-secondary); line-height: 1.75; max-width: 260px; }
+  .footer-col h5 { font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); margin-bottom: 1.25rem; font-weight: 400; }
+  .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: .75rem; }
+  .footer-col a { font-size: .82rem; color: var(--text-secondary); text-decoration: none; transition: color .25s; cursor: none; }
+  .footer-col a:hover { color: var(--cream); }
+  .footer-bottom { display: flex; align-items: center; justify-content: space-between; padding-top: 2rem; border-top: 1px solid rgba(201,169,110,0.08); }
+  .footer-bottom p { font-size: .72rem; color: var(--text-muted); letter-spacing: .06em; }
+  .footer-bottom span { font-size: .72rem; color: rgba(201,169,110,0.5); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 768px) {
+    nav { padding: 0 1.5rem; }
+    .nav-links, .nav-cta { display: none; }
+    .hamburger { display: flex; }
+    section { padding: 80px 1.5rem; }
+    .player-section, .tracks-section, .albums-section, .artists-section,
+    .playlist-section, .vibe-section { padding: 80px 1.5rem; }
+    .hero { padding: 0 1.5rem; }
+    .tracks-header { flex-direction: column; gap: 1rem; align-items: flex-start; }
+    .footer-top { grid-template-columns: 1fr; gap: 2rem; }
+    .footer-bottom { flex-direction: column; gap: 1rem; text-align: center; }
+    .hero-actions { flex-direction: column; align-items: center; }
+    .quote-section { padding: 100px 1.5rem; }
+  }
+
+  /* ── PARTICLES ── */
+  .particle {
+    position: fixed; pointer-events: none; z-index: 1;
+    border-radius: 50%; background: rgba(201,169,110,0.4);
+    animation: particleDrift linear infinite;
+  }
+  @keyframes particleDrift {
+    0% { transform: translateY(0) translateX(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: .6; }
+    100% { transform: translateY(-100vh) translateX(40px); opacity: 0; }
+  }
+
+  /* ── GLASSMORPHISM DIVIDER ── */
+  .glass-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(201,169,110,0.2), transparent);
+    margin: 0 4rem;
+  }
+
+  /* ── NOW PLAYING BAR (bottom) ── */
+  .now-playing-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(15,11,5,0.88); backdrop-filter: blur(32px);
+    border-top: 1px solid var(--glass-border);
+    padding: 0 2rem; height: 64px;
+    display: flex; align-items: center; justify-content: space-between;
+    transform: translateY(100%); transition: transform .5s cubic-bezier(.23,1,.32,1);
+  }
+  .now-playing-bar.visible { transform: translateY(0); }
+  .npb-left { display: flex; align-items: center; gap: 1rem; min-width: 200px; }
+  .npb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: dotBreath 2s ease-in-out infinite; }
+  .npb-info h5 { font-size: .82rem; color: var(--cream); font-weight: 400; }
+  .npb-info p { font-size: .72rem; color: var(--text-muted); }
+  .npb-center { display: flex; align-items: center; gap: .75rem; }
+  .npb-btn { background: none; border: none; cursor: none; color: var(--text-secondary); transition: color .25s; }
+  .npb-btn:hover { color: var(--gold); }
+  .npb-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .npb-progress { width: 200px; height: 2px; background: rgba(201,169,110,0.1); border-radius: 2px; overflow: hidden; }
+  .npb-progress-fill { height: 100%; width: 35%; background: var(--gold); }
+  .npb-right { min-width: 200px; display: flex; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- NOISE -->
+<div id="noise"></div>
+
+<!-- BG CANVAS -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-logo">LUISTER</div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+</div>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#player" onclick="closeMobile()">Listen</a>
+  <a href="#tracks" onclick="closeMobile()">Tracks</a>
+  <a href="#albums" onclick="closeMobile()">Albums</a>
+  <a href="#artists" onclick="closeMobile()">Artists</a>
+  <a href="#" onclick="closeMobile()">Explore</a>
+</div>
+
+<!-- NAVBAR -->
+<nav id="navbar">
+  <a class="nav-logo" href="#">LUISTER</a>
+  <ul class="nav-links">
+    <li><a href="#player">Listen</a></li>
+    <li><a href="#tracks">Tracks</a></li>
+    <li><a href="#albums">Albums</a></li>
+    <li><a href="#artists">Artists</a></li>
+    <li><a href="#">Explore</a></li>
+  </ul>
+  <a class="nav-cta" href="#">Begin Listening</a>
+  <div class="hamburger" id="hamburger" onclick="toggleMobile()">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+
+<!-- SITE -->
+<div class="site">
+
+  <!-- HERO -->
+  <section class="hero" id="home">
+    <span class="hero-eyebrow">Hear the atmosphere</span>
+    <h1 class="hero-title">Music is<br><em>atmosphere</em></h1>
+    <p class="hero-sub">Immerse yourself in curated sonic landscapes. Where sound becomes light, and listening becomes feeling.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="document.getElementById('player').scrollIntoView({behavior:'smooth'})">Start Listening</button>
+      <button class="btn-ghost">Explore Vibes</button>
+    </div>
+    <div class="hero-scroll">
+      <div class="scroll-line"></div>
+      <span>Scroll</span>
+    </div>
+  </section>
+
+  <!-- PLAYER -->
+  <section class="player-section fade-in-section" id="player">
+    <div class="player-wrap">
+      <div class="player-artwork">
+        <div class="artwork-visual"></div>
+        <div class="artwork-rings">
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="ring"></div>
+          <div class="artwork-dot"></div>
+        </div>
+        <div class="artwork-meta">
+          <div class="artwork-track-info">
+            <h3 id="trackName">Midnight Ambience</h3>
+            <p id="artistName">Aura Collective</p>
+          </div>
+          <button class="artwork-like" id="likeBtn" onclick="toggleLike()">
+            <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="player-controls">
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-times">
+            <span id="currentTime">1:24</span>
+            <span id="totalTime">4:02</span>
+          </div>
+          <div class="progress-bar" id="progressBar">
+            <div class="progress-fill" id="progressFill">
+              <div class="progress-thumb"></div>
+            </div>
+          </div>
+        </div>
+        <div class="controls-row">
+          <div class="ctrl-side">
+            <button class="ctrl-btn" title="Shuffle" onclick="this.style.color='var(--gold)'">
+              <svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+            <button class="ctrl-btn" title="Previous" onclick="prevTrack()">
+              <svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+            </button>
+          </div>
+          <button class="play-btn" id="playBtn" onclick="togglePlay()">
+            <svg class="play-icon" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <svg class="pause-icon" viewBox="0 0 24 24" fill="var(--gold)"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          </button>
+          <div class="ctrl-side">
+            <button class="ctrl-btn" title="Next" onclick="nextTrack()">
+              <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </button>
+            <div class="volume-wrap">
+              <button class="ctrl-btn" title="Volume">
+                <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              </button>
+              <div class="volume-slider"><div class="volume-fill" id="volFill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- VIBE SELECTOR -->
+  <section class="vibe-section fade-in-section" id="vibes">
+    <span class="section-label">Mood</span>
+    <h2 class="section-title">Choose your vibe</h2>
+    <div class="vibe-grid">
+      <button class="vibe-btn active" data-vibe="calm" onclick="setVibe(this)">Calm</button>
+      <button class="vibe-btn" data-vibe="focus" onclick="setVibe(this)">Focus</button>
+      <button class="vibe-btn" data-vibe="dream" onclick="setVibe(this)">Dream</button>
+      <button class="vibe-btn" data-vibe="night" onclick="setVibe(this)">Night Drive</button>
+      <button class="vibe-btn" data-vibe="deep" onclick="setVibe(this)">Deep</button>
+    </div>
+    <p class="vibe-desc" id="vibeDesc">Soft ambient textures and slow harmonic progressions. A sanctuary of stillness and warmth.</p>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- TRACKS -->
+  <section class="tracks-section fade-in-section" id="tracks">
+    <div class="tracks-header">
+      <div>
+        <span class="section-label">Trending</span>
+        <h2 class="section-title">Featured Tracks</h2>
+      </div>
+      <a href="#">View all</a>
+    </div>
+    <div class="track-list" id="trackList"></div>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- QUOTE -->
+  <section class="quote-section fade-in-section">
+    <div class="quote-line"></div>
+    <blockquote>"Music gives color to the air of the <em>moment</em>"</blockquote>
+    <cite>— Karl Lagerfeld</cite>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- ALBUMS -->
+  <section class="albums-section fade-in-section" id="albums">
+    <span class="section-label">Collection</span>
+    <h2 class="section-title">Albums & EPs</h2>
+    <p class="section-sub">Carefully curated sonic universes, each a world unto itself.</p>
+    <div class="album-grid" id="albumGrid"></div>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- ARTISTS -->
+  <section class="artists-section fade-in-section" id="artists">
+    <span class="section-label">Creators</span>
+    <h2 class="section-title">Artists to discover</h2>
+    <div class="artist-scroll" id="artistScroll"></div>
+  </section>
+
+  <div class="glass-divider"></div>
+
+  <!-- PLAYLISTS -->
+  <section class="playlist-section fade-in-section">
+    <span class="section-label">Curated</span>
+    <h2 class="section-title">Atmospheric Playlists</h2>
+    <div class="playlist-grid" id="playlistGrid"></div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-top">
+      <div class="footer-brand">
+        <span class="logo">LUISTER</span>
+        <p>An atmospheric music sanctuary. Where every note dissolves into warm golden light and every listen becomes a journey inward.</p>
+      </div>
+      <div class="footer-col">
+        <h5>Discover</h5>
+        <ul>
+          <li><a href="#">New Releases</a></li>
+          <li><a href="#">Top Charts</a></li>
+          <li><a href="#">Genres</a></li>
+          <li><a href="#">Podcasts</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <ul>
+          <li><a href="#">About</a></li>
+          <li><a href="#">Careers</a></li>
+          <li><a href="#">Press</a></li>
+          <li><a href="#">Artists</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Legal</h5>
+        <ul>
+          <li><a href="#">Privacy</a></li>
+          <li><a href="#">Terms</a></li>
+          <li><a href="#">Cookies</a></li>
+          <li><a href="#">Security</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2025 LUISTER. All rights reserved.</p>
+      <span>Hear the atmosphere</span>
+    </div>
+  </footer>
+</div>
+
+<!-- NOW PLAYING BAR -->
+<div class="now-playing-bar" id="nowPlayingBar">
+  <div class="npb-left">
+    <div class="npb-dot"></div>
+    <div class="npb-info">
+      <h5 id="npbTrack">Midnight Ambience</h5>
+      <p id="npbArtist">Aura Collective</p>
+    </div>
+  </div>
+  <div class="npb-center">
+    <div class="npb-progress"><div class="npb-progress-fill" id="npbProgress"></div></div>
+  </div>
+  <div class="npb-right">
+    <span style="font-size:.72rem;color:var(--text-muted);letter-spacing:.1em;">NOW PLAYING</span>
+  </div>
+</div>
+
+<script>
+/* ── DATA ── */
+const tracks = [
+  { name: 'Midnight Ambience', artist: 'Aura Collective', genre: 'Ambient', dur: '4:02', wave: [14,8,18,5,12,20,9,16,7,22,11,15] },
+  { name: 'Golden Hour Drift', artist: 'Luminara', genre: 'Electronic', dur: '3:47', wave: [10,18,6,22,14,8,19,5,16,12,20,9] },
+  { name: 'Glass Cathedral', artist: 'Sable & Mist', genre: 'Neo-Classical', dur: '5:14', wave: [20,9,15,7,18,12,5,22,10,16,8,14] },
+  { name: 'Velvet Horizon', artist: 'Solène', genre: 'Dream Pop', dur: '3:55', wave: [6,16,11,20,8,15,22,9,18,5,12,17] },
+  { name: 'Dissolve', artist: 'ÉTHR', genre: 'Ambient', dur: '6:08', wave: [18,5,14,22,8,16,10,20,7,15,12,9] },
+  { name: 'Neon Rain', artist: 'Hollowcraft', genre: 'Synthwave', dur: '4:28', wave: [12,20,7,14,22,9,17,5,16,11,19,8] },
+];
+
+const albums = [
+  { name: 'Nocturne Vol. I', artist: 'Aura Collective', year: '2025', col1: 'rgba(201,169,110,0.3)', col2: 'rgba(120,90,50,0.2)', pos: '30% 40%' },
+  { name: 'Glass & Fog', artist: 'Luminara', year: '2024', col1: 'rgba(160,130,90,0.3)', col2: 'rgba(200,160,100,0.15)', pos: '70% 30%' },
+  { name: 'The Pale Shore', artist: 'Sable & Mist', year: '2025', col1: 'rgba(180,150,100,0.25)', col2: 'rgba(140,110,70,0.2)', pos: '50% 60%' },
+  { name: 'Liminal Spaces', artist: 'ÉTHR', year: '2024', col1: 'rgba(210,180,120,0.2)', col2: 'rgba(160,130,80,0.25)', pos: '25% 70%' },
+  { name: 'Velvet Midnight', artist: 'Solène', year: '2025', col1: 'rgba(190,160,100,0.3)', col2: 'rgba(150,120,70,0.2)', pos: '65% 50%' },
+  { name: 'Static Light', artist: 'Hollowcraft', year: '2023', col1: 'rgba(170,140,90,0.25)', col2: 'rgba(200,170,110,0.15)', pos: '40% 35%' },
+];
+
+const artists = [
+  { name: 'Aura Collective', genre: 'Ambient / Electronic', followers: '1.2M', init: 'A' },
+  { name: 'Luminara', genre: 'Electronic / Dream', followers: '845K', init: 'L' },
+  { name: 'Sable & Mist', genre: 'Neo-Classical', followers: '630K', init: 'S' },
+  { name: 'ÉTHR', genre: 'Dark Ambient', followers: '520K', init: 'E' },
+  { name: 'Solène', genre: 'Dream Pop', followers: '980K', init: 'S' },
+  { name: 'Hollowcraft', genre: 'Synthwave', followers: '715K', init: 'H' },
+  { name: 'Aurore', genre: 'Minimal Techno', followers: '440K', init: 'A' },
+  { name: 'Miroir', genre: 'Ambient / Jazz', followers: '295K', init: 'M' },
+];
+
+const playlists = [
+  { name: 'Late Night Drive', desc: 'Dark highways and glowing city lights', count: '42 tracks' },
+  { name: 'Rainy Morning', desc: 'Soft piano and distant thunder', count: '28 tracks' },
+  { name: 'Deep Focus', desc: 'Minimal textures for sustained attention', count: '55 tracks' },
+  { name: 'Golden Hour', desc: 'Warm analog sounds at dusk', count: '36 tracks' },
+  { name: 'Dream Sequence', desc: 'Oceanic reverb and slow harmonics', count: '48 tracks' },
+  { name: 'Ambient Sanctuary', desc: 'Silence given form and frequency', count: '31 tracks' },
+];
+
+const vibeDescs = {
+  calm: 'Soft ambient textures and slow harmonic progressions. A sanctuary of stillness and warmth.',
+  focus: 'Minimal rhythmic loops and clean electronic tones to anchor your attention effortlessly.',
+  dream: 'Reverb-drenched soundscapes that dissolve the line between waking and sleep.',
+  night: 'Glittering synths and muted bass for long roads under a velvet sky.',
+  deep: 'Sub-bass frequencies and meditative drones from the furthest reaches of sound.',
+};
+
+/* ── RENDER TRACKS ── */
+const trackList = document.getElementById('trackList');
+tracks.forEach((t, i) => {
+  const bars = t.wave.map(h => `<span style="height:${h}px"></span>`).join('');
+  trackList.innerHTML += `
+  <div class="track-item" onclick="playTrack(${i})">
+    <div style="text-align:center">
+      <div class="track-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="track-play-inline"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+    </div>
+    <div class="track-art"><div class="mini-wave">${bars}</div></div>
+    <div class="track-info"><h4>${t.name}</h4><p>${t.artist}</p></div>
+    <span class="track-genre">${t.genre}</span>
+    <span class="track-dur">${t.dur}</span>
+  </div>`;
+});
+
+/* ── RENDER ALBUMS ── */
+const albumGrid = document.getElementById('albumGrid');
+albums.forEach(a => {
+  albumGrid.innerHTML += `
+  <div class="album-card">
+    <div class="album-art">
+      <div class="album-art-inner">
+        <div class="album-orb" style="width:80%;height:80%;top:10%;left:10%;background:radial-gradient(circle at ${a.pos},${a.col1} 0%,transparent 65%)"></div>
+        <div class="album-orb" style="width:60%;height:60%;bottom:5%;right:5%;background:radial-gradient(circle,${a.col2} 0%,transparent 70%)"></div>
+      </div>
+      <div class="play-overlay">
+        <div class="play-overlay-btn"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+      </div>
+    </div>
+    <div class="album-meta">
+      <h4>${a.name}</h4>
+      <p>${a.artist}</p>
+      <span>${a.year}</span>
+    </div>
+  </div>`;
+});
+
+/* ── RENDER ARTISTS ── */
+const artistScroll = document.getElementById('artistScroll');
+artists.forEach(a => {
+  artistScroll.innerHTML += `
+  <div class="artist-card">
+    <div class="artist-avatar"><div class="avatar-initial">${a.init}</div></div>
+    <div class="artist-name">${a.name}</div>
+    <div class="artist-genre">${a.genre}</div>
+    <div class="artist-followers">${a.followers} listeners</div>
+  </div>`;
+});
+
+/* ── RENDER PLAYLISTS ── */
+const playlistGrid = document.getElementById('playlistGrid');
+const icons = [
+  '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+  '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+  '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  '<path d="M11.5 2C6.81 2 3 5.81 3 10.5S6.81 19 11.5 19h.5v3c4.86-2.34 8-7 8-11.5C20 5.81 16.19 2 11.5 2z"/>',
+  '<path d="M2.5 2v6h6M21.5 22v-6h-6"/><path d="M22 11.5A10 10 0 0 0 3.2 7.2M2 12.5a10 10 0 0 0 18.8 4.2"/>',
+];
+playlists.forEach((p, i) => {
+  playlistGrid.innerHTML += `
+  <div class="playlist-card">
+    <div class="playlist-icon"><svg viewBox="0 0 24 24" stroke-width="1.5">${icons[i]}</svg></div>
+    <div class="playlist-info">
+      <h4>${p.name}</h4>
+      <p>${p.desc}</p>
+      <span>${p.count}</span>
+    </div>
+  </div>`;
+});
+
+/* ── LOADER ── */
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loader').classList.add('hidden');
+    createParticles();
+  }, 2600);
+});
+
+/* ── CURSOR ── */
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = e.clientX + 'px';
+  cursor.style.top = e.clientY + 'px';
+  ring.style.left = e.clientX + 'px';
+  ring.style.top = e.clientY + 'px';
+  mouseX = e.clientX; mouseY = e.clientY;
+});
+
+/* ── NAVBAR SCROLL ── */
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 60);
+  // show NPB after scrolling past hero
+  document.getElementById('nowPlayingBar').classList.toggle('visible', window.scrollY > window.innerHeight * .6);
+  // fade-in sections
+  document.querySelectorAll('.fade-in-section').forEach(el => {
+    if (el.getBoundingClientRect().top < window.innerHeight * .85) el.classList.add('visible');
+  });
+});
+
+/* ── MOBILE MENU ── */
+function toggleMobile() { document.getElementById('mobileMenu').classList.toggle('open'); }
+function closeMobile() { document.getElementById('mobileMenu').classList.remove('open'); }
+
+/* ── VIBE ── */
+function setVibe(btn) {
+  document.querySelectorAll('.vibe-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const desc = document.getElementById('vibeDesc');
+  desc.style.opacity = 0;
+  setTimeout(() => { desc.textContent = vibeDescs[btn.dataset.vibe]; desc.style.opacity = 1; }, 300);
+}
+
+/* ── PLAYER ── */
+let playing = false, trackIdx = 0, progress = 35, progressTimer = null;
+const playBtn = document.getElementById('playBtn');
+const progressFill = document.getElementById('progressFill');
+const npbProgress = document.getElementById('npbProgress');
+
+function togglePlay() {
+  playing = !playing;
+  playBtn.classList.toggle('playing', playing);
+  if (playing) startProgress(); else stopProgress();
+}
+
+function startProgress() {
+  progressTimer = setInterval(() => {
+    progress = (progress + 0.05) % 100;
+    progressFill.style.width = progress + '%';
+    npbProgress.style.width = progress + '%';
+    updateTime();
+  }, 50);
+}
+function stopProgress() { clearInterval(progressTimer); }
+
+function updateTime() {
+  const total = 242; const cur = Math.floor(total * progress / 100);
+  document.getElementById('currentTime').textContent = `${Math.floor(cur/60)}:${String(cur%60).padStart(2,'0')}`;
+}
+
+function playTrack(i) {
+  trackIdx = i;
+  const t = tracks[i];
+  document.getElementById('trackName').textContent = t.name;
+  document.getElementById('artistName').textContent = t.artist;
+  document.getElementById('npbTrack').textContent = t.name;
+  document.getElementById('npbArtist').textContent = t.artist;
+  document.getElementById('totalTime').textContent = t.dur;
+  progress = 0;
+  if (!playing) togglePlay();
+}
+function nextTrack() { playTrack((trackIdx + 1) % tracks.length); }
+function prevTrack() { playTrack((trackIdx - 1 + tracks.length) % tracks.length); }
+
+function toggleLike() { document.getElementById('likeBtn').classList.toggle('liked'); }
+
+/* ── PROGRESS BAR CLICK ── */
+document.getElementById('progressBar').addEventListener('click', e => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  progress = ((e.clientX - rect.left) / rect.width) * 100;
+  progressFill.style.width = progress + '%';
+});
+
+/* ── CANVAS BACKGROUND ── */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W, H, mouseX = 0, mouseY = 0;
+const orbs = [];
+
+function resizeCanvas() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const ORB_CONFIGS = [
+  { x: .2, y: .3, r: .35, color: '#c9a96e', speed: .00008, amp: 80 },
+  { x: .75, y: .6, r: .28, color: '#b8956a', speed: .00006, amp: 60 },
+  { x: .5, y: .15, r: .22, color: '#e8c98a', speed: .00010, amp: 50 },
+  { x: .1, y: .75, r: .2, color: '#d4a96a', speed: .00007, amp: 70 },
+  { x: .85, y: .2, r: .18, color: '#c09050', speed: .00009, amp: 55 },
+];
+
+ORB_CONFIGS.forEach((c, i) => {
+  orbs.push({ ...c, phase: i * 1.3 });
+});
+
+let t = 0;
+function drawBg() {
+  t++;
+  ctx.clearRect(0, 0, W, H);
+
+  // dark warm base
+  ctx.fillStyle = '#120f05';
+  ctx.fillRect(0, 0, W, H);
+
+  // subtle vignette
+  const vg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*.75);
+  vg.addColorStop(0, 'transparent');
+  vg.addColorStop(1, 'rgba(8,6,2,0.6)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  orbs.forEach(o => {
+    const ox = o.x * W + Math.sin(t * o.speed + o.phase) * o.amp + (mouseX - W/2) * .025;
+    const oy = o.y * H + Math.cos(t * o.speed * .8 + o.phase * 1.3) * (o.amp * .7) + (mouseY - H/2) * .018;
+    const radius = Math.min(W, H) * o.r;
+    const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, radius);
+    grad.addColorStop(0, hexToRgba(o.color, 0.13));
+    grad.addColorStop(.5, hexToRgba(o.color, 0.055));
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  });
+
+  // gold light streak
+  const sx = W * (.3 + Math.sin(t * .00005) * .2);
+  const streak = ctx.createLinearGradient(sx, 0, sx + W*.4, H*.3);
+  streak.addColorStop(0, 'transparent');
+  streak.addColorStop(.5, 'rgba(201,169,110,0.025)');
+  streak.addColorStop(1, 'transparent');
+  ctx.fillStyle = streak; ctx.fillRect(0, 0, W, H);
+
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/* ── PARTICLES ── */
+function createParticles() {
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = Math.random() * 3 + 1;
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}vw;
+      top:${Math.random()*100}vh;
+      opacity:${Math.random()*.6+.1};
+      animation-duration:${Math.random()*20+15}s;
+      animation-delay:${Math.random()*10}s;
+    `;
+    document.body.appendChild(p);
+  }
+}
+
+/* ── SCROLL FADE IN on load check ── */
+document.querySelectorAll('.fade-in-section').forEach(el => {
+  if (el.getBoundingClientRect().top < window.innerHeight * .85) el.classList.add('visible');
+});
+</script>
+</body>
+</html>
